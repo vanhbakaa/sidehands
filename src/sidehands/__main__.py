@@ -1,4 +1,4 @@
-"""sidehands mcp | watch [--print] | remote [off] [--get] [https://your.own.address] | stop | call <tool> <json>"""
+"""sidehands install [client] | uninstall [client] | mcp | watch [--print] | remote [off] [--get] [https://your.own.address] | stop | call <tool> <json>"""
 import http.client
 import json
 import os
@@ -102,6 +102,8 @@ def mcp():
     sys.stdout.reconfigure(encoding="utf-8", newline="\n")
     from concurrent.futures import ThreadPoolExecutor
     from threading import Lock
+
+    from . import commands, install
     lock, me = Lock(), {"name": os.environ.get("SIDEHANDS_AGENT", "")}
 
     def reply(i, **kw):
@@ -131,8 +133,9 @@ def mcp():
                 continue
             i, method, p = m.get("id"), m.get("method"), m.get("params") or {}
             if method == "initialize":
+                me["client"] = p.get("clientInfo", {}).get("name", "")
                 me["name"] = me["name"] or f'{p.get("clientInfo", {}).get("name", "agent")}-{os.getpid() % 1000}'
-                reply(i, result={"protocolVersion": p.get("protocolVersion", "2025-06-18"), "capabilities": {"tools": {}},
+                reply(i, result={"protocolVersion": p.get("protocolVersion", "2025-06-18"), "capabilities": {"tools": {}, "prompts": {}},
                                  "serverInfo": {"name": "sidehands", "version": __version__},
                                  "instructions": "Work on the computer without taking the person's mouse, keyboard or focus. "
                                                  "Do as much as you can foresee in one call: open takes steps, steps take the names of buttons and fields. Prefer names and refs over x,y. "
@@ -141,6 +144,11 @@ def mcp():
                 reply(i, result={"tools": TOOLS})
             elif method == "tools/call":
                 pool.submit(call, i, p)
+            elif method == "prompts/list":
+                reply(i, result={"prompts": [] if install.has_skills(me.get("client")) else commands.prompts()})
+            elif method == "prompts/get" and p.get("name") in commands.COMMANDS:
+                said = " ".join(str(v) for v in (p.get("arguments") or {}).values())
+                reply(i, result={"messages": [{"role": "user", "content": {"type": "text", "text": commands.text(p["name"], install.in_shell(), said)}}]})
             elif method == "ping":
                 reply(i, result={})
             elif i is not None:
@@ -183,6 +191,9 @@ def main():
         serve()
     elif cmd == "mcp":
         mcp()
+    elif cmd in ("install", "uninstall"):
+        from . import install
+        install.main(cmd == "install", sys.argv[2:])
     elif cmd == "watch":
         ensure_hub()
         s = state()

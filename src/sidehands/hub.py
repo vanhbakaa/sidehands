@@ -497,7 +497,7 @@ class Hub:
         return {"rooms": [n for n, r in self.rooms.items() if not r.dead and (n != DESKTOP or self.shared or any(a["in"] == n for a in self.agents.values()))], "room": room, "paused": self.paused,
                 "asks": self.open_asks(),
                 "empty": wins == {},  # it is open, with no window in it
-                "agents": [{k: a[k] for k in ("name", "color", "room", "at_room", "paused", "state")}
+                "agents": [{k: a[k] for k in ("name", "color", "room", "in", "at_room", "paused", "state")}
                            | {"trail": list(a["trail"]), "busy": bool(a["busy"]), "idle": now - a["seen"] > 20, "model": a.get("model"), "hired": bool(a["brain"]),
                               "box": wins.get(a["win"]) if wins and a["at_room"] == room else None}
                            for a in self.agents.values() if a["task"] or now - a["seen"] < IDLE_EXIT]}

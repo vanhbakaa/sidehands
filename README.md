@@ -30,13 +30,32 @@ Sidehands is an MCP server that lets AI agents use Windows apps in the backgroun
 
 ## Installation
 
+### With your agent
+
+Paste this into Claude Code, Codex, Cursor or any other agent that can run commands:
+
 ```
-git clone https://github.com/vanhbakaa/sidehands
-cd sidehands
-pip install .
+Install Sidehands by following https://raw.githubusercontent.com/vanhbakaa/sidehands/main/llms-install.md
 ```
 
-Then add Sidehands to your MCP client. This configuration works in most of them:
+### By hand
+
+```
+pip install https://github.com/vanhbakaa/sidehands/archive/refs/heads/main.zip
+sidehands install
+```
+
+`sidehands install` adds the MCP server and the [slash commands](#slash-commands) to every client it finds: Claude Code, Codex, Claude Desktop, Cursor and VS Code. To set up only one, add its name, for example `sidehands install cursor`. Restart the client afterwards.
+
+If Windows cannot find `sidehands`, run `python -m sidehands install`.
+
+`sidehands uninstall` removes both again and leaves the rest of your settings as they were.
+
+To update, ask your agent to follow the [update steps](llms-install.md#updating), or run them yourself.
+
+### Manual configuration
+
+If your client is not in the list, or you prefer to edit its settings yourself, this configuration works in most clients:
 
 ```json
 {
@@ -116,6 +135,8 @@ Ask your agent for something that needs an app:
 
 > Use Sidehands to open Character Map and find the code of the « symbol.
 
+In Claude Code you can also type `/sidehands` and the task, in Codex `$sidehands`.
+
 To see what it is doing, open the viewer:
 
 ```
@@ -132,10 +153,25 @@ In the viewer you can:
 
 Agents started from the viewer can run on Claude Code or Codex, through the command-line apps you are signed in to. They can also use an API key for Anthropic, OpenAI, Gemini, OpenRouter, DeepSeek or Groq, or any OpenAI-compatible address, including a local one.
 
-### Commands
+### Slash commands
 
 | Command | Description |
 | --- | --- |
+| `/sidehands <task>` | Do a task in the background |
+| `/sidehands-look [window]` | Show what is open, or read one window |
+| `/sidehands-watch` | Open the viewer |
+| `/sidehands-hire <task>` | Start another agent on a task and carry on |
+| `/sidehands-remote [off]` | Turn [remote access](#remote-access) on or off |
+| `/sidehands-stop` | Stop Sidehands |
+
+This is how they look in Claude Code. Codex uses `$` in place of `/`. Other clients get the same commands as MCP prompts, if they support them. In VS Code, for example, the first one is `/mcp.sidehands.sidehands`.
+
+### Command line
+
+| Command | Description |
+| --- | --- |
+| `sidehands install [client]` | Add the MCP server and the slash commands to your clients |
+| `sidehands uninstall [client]` | Remove them |
 | `sidehands mcp` | Run the MCP server. Your client does this for you |
 | `sidehands watch` | Open the viewer. `--print` prints its address instead |
 | `sidehands remote` | Turn on [remote access](#remote-access) and show a sign-in code |

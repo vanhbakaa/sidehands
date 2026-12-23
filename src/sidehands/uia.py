@@ -1,4 +1,5 @@
 """Reads buttons, fields and text of a window through UI Automation, and acts on them by name."""
+import ctypes
 import functools
 import sys
 import threading
@@ -38,7 +39,13 @@ def _uia():
         _tls.ready = True
     with _start:  # its first use fails when several threads make it at once
         if _client is None:
-            _mod = comtypes.client.GetModule("UIAutomationCore.dll")
+            # The first time ever this writes a file. Another room starting just then would read half of it.
+            alone = ctypes.windll.kernel32.CreateMutexW(None, False, "sidehands-uia")
+            ctypes.windll.kernel32.WaitForSingleObject(ctypes.c_void_p(alone), 30000)
+            try:
+                _mod = comtypes.client.GetModule("UIAutomationCore.dll")
+            finally:
+                ctypes.windll.kernel32.ReleaseMutex(ctypes.c_void_p(alone))
             client = comtypes.client.CreateObject("{e22ad333-b25f-460c-83d0-0581107395c9}", interface=_mod.IUIAutomation2)
             client.AutoSetFocus = False  # else every press asks for the focus first, and waits 2 s when it does not get it
             client.GetRootElement()
