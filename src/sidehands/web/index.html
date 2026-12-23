@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0e0e10" media="(prefers-color-scheme: dark)">
+<title>Sidehands</title>
+<link rel="icon" href="icon.svg">
+<link rel="apple-touch-icon" href="icon.svg">
+<link rel="stylesheet" href="app.css">
+<script src="common.js" defer></script>
+<script src="stage.js" defer></script>
+<script src="app.js" defer></script>
+</head>
+<body>
+<div id="app" class="fresh loading">
+  <aside id="side">
+    <header id="top" class="bar">
+      <span class="logo"></span><b>Sidehands</b><span class="grow"></span>
+      <button id="pause" class="icon"></button>
+      <button id="phone" class="icon"></button>
+      <button id="gear" class="icon"></button>
+    </header>
+    <section id="feed" aria-live="polite">
+      <div id="hello"></div>
+      <div id="story"></div>
+      <div id="now"></div>
+    </section>
+    <div id="foot">
+      <div id="asks"></div>
+      <form id="composer">
+        <textarea id="text" rows="1" maxlength="8000"></textarea>
+        <div class="tools"><button type="button" id="to" class="pill"></button><button type="button" id="model" class="pill"></button><span class="grow"></span><button id="send" class="round"></button></div>
+      </form>
+      <div id="ideas"></div>
+    </div>
+  </aside>
+  <main id="stage">
+    <div id="tools" class="bar">
+      <div id="rooms" class="tabs" role="tablist"></div><span class="grow"></span>
+      <button id="drive" class="pill"></button>
+      <button id="typing" class="icon"></button>
+      <button id="follow" class="icon"></button>
+      <button id="full" class="icon"></button>
+      <button id="shut" class="icon"></button>
+    </div>
+    <div id="space">
+      <div id="view"><canvas id="film"></canvas><canvas id="ghost"></canvas><div id="cursors"></div><p id="blank"></p></div>
+      <div id="dock"></div>
+    </div>
+    <textarea id="keys" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" tabindex="-1"></textarea>
+  </main>
+</div>
+<dialog id="settings">
+  <nav><h2></h2><div class="tabs" role="tablist"></div></nav>
+  <section id="page"></section>
+  <button class="icon" id="settled"></button>
+</dialog>
+<dialog id="sure"><p></p><div class="row"><button class="btn"></button><button class="btn main"></button></div></dialog>
+<div id="toasts" role="status"></div>
+</body>
+</html>

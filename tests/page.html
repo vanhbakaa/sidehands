@@ -1,0 +1,13 @@
+<!doctype html><meta charset="utf-8"><title>page</title>
+<style>#late { height: 10px } #far { margin-top: 3000px } #log { position: fixed; top: 100px }</style>
+<button onclick="this.textContent = 'clicked ' + ++n">Press</button> <input placeholder="Name"> <label><input type="checkbox"> Agree</label> <button>Dead</button> <a href="page.html" target="_blank">Tab</a> <button onclick="window.open('page.html')">Script tab</button> <button onclick="window.open('page.html', '', 'width=300,height=200')">Popup</button> <span id="host"></span> <div id="late"></div>
+<div id="log"><p id="size">size waits</p><p id="grow">grow waits</p><p id="view">view waits</p><p id="frame">frame waits</p></div><div id="far">far</div>
+<script>
+  // Everything here waits for calls that Chrome does not make in a tab that is not on screen.
+  host.attachShadow({ mode: "closed" }).innerHTML = `<button onclick="this.textContent = 'inner done'">Inner</button>`;
+  let n = 0, seen = 0, frames = 0;
+  const put = (id, s) => { document.getElementById(id).textContent = s; };
+  new ResizeObserver(([e]) => { put(++seen === 1 ? "size" : "grow", `${seen === 1 ? "size" : "grow"} ${e.contentRect.height}`); if (seen === 1) setTimeout(() => { late.style.height = "77px"; }, 50); }).observe(late);
+  new IntersectionObserver((list) => put("view", "view " + list.map((e) => `${e.target.id}:${e.isIntersecting}`).sort())).observe(far);
+  requestAnimationFrame(function f() { put("frame", `frame ${++frames}`); if (frames < 5) requestAnimationFrame(f); });
+</script>
