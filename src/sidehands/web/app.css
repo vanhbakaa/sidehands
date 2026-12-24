@@ -54,6 +54,9 @@ button:disabled { cursor: default; opacity: .4; }
 .tabs { display: flex; gap: 2px; min-width: 0; overflow-x: auto; scrollbar-width: none; }
 .tabs button { height: 32px; padding: 0 12px; border-radius: 10px; color: var(--dim); white-space: nowrap; transition: background .15s, color .15s; }
 .tabs [aria-selected=true] { background: var(--fill2); color: var(--ink); }
+#rooms button { display: flex; align-items: center; gap: 7px; flex: 0 0 auto; max-width: 260px; }
+#rooms button span { overflow: hidden; text-overflow: ellipsis; }
+#rooms .works .dot { animation: beat 1.4s ease-in-out infinite; }
 
 /* ---------- the two halves ---------- */
 #app { display: flex; height: var(--h, 100dvh); overflow: hidden; padding: 0 env(safe-area-inset-right) 0 env(safe-area-inset-left); }
@@ -296,7 +299,8 @@ select.field { padding-right: 8px; }
   .fresh #feed { border: 0; }
   #foot { order: 3; }
   #space { flex: none; padding: 0; gap: 0; }
-  #tools { order: 2; height: 44px; padding: 0 8px 0 12px; }
+  #tools { order: 2; height: auto; min-height: 44px; flex-wrap: wrap; padding: 0 8px 0 12px; }
+  #app:not(.only) #rooms { flex: 0 0 100%; padding: 2px 0 4px; }
   #view, #view.drive { border-radius: 0; box-shadow: none; }
   #view.drive::after { content: ""; position: absolute; inset: 0; box-shadow: inset 0 0 0 2px var(--you); pointer-events: none; }
   #dock { flex: none; display: flex; gap: 6px; padding: 8px 12px 0; scrollbar-width: none; }
@@ -317,7 +321,6 @@ select.field { padding-right: 8px; }
   .fresh #ideas { grid-template-columns: 1fr; gap: 8px; }
   .fresh #ideas button.link, .fresh #ideas button { grid-column: auto; padding: 11px 14px; }
   .fresh #ideas button.link { flex-direction: row; align-items: center; gap: 12px; }
-  #rooms > :only-child { display: none; }
   #settings { width: 100%; height: auto; max-height: 88dvh; margin: auto 0 0; border-radius: 22px 22px 0 0; border-width: 1px 0 0; transform: translateY(100%); opacity: 1; }
   #settings[open] { display: flex; flex-direction: column; transform: none; }
   @starting-style { #settings[open] { transform: translateY(100%); opacity: 1; } }
@@ -333,20 +336,54 @@ select.field { padding-right: 8px; }
 @media (max-width: 420px) { #composer #model { max-width: 46vw; } }
 @media (prefers-reduced-motion: reduce) { *, ::before, ::after, ::backdrop { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; } }
 
-/* ---------- only watching: the picture with the agents' steps under it, no second place to talk ---------- */
+/* ---------- only watching: one line that says what goes on, the picture, and the agents' steps beside it or under it ---------- */
+#doing { display: flex; align-items: center; gap: 11px; flex: 1; min-width: 0; padding: 0 4px; }
+#doing > div { min-width: 0; flex: 1; }
+#doing b, #doing span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#doing b { font-weight: 600; }
+#doing span { color: var(--dim); font-size: 13px; }
+#doing.works .dot { animation: beat 1.4s ease-in-out infinite; }
+.only #tools { height: auto; min-height: 58px; padding-block: 6px; }
+.only #tools .grow, .wide #doing, .only.wide #rooms, #rooms[hidden] { display: none; }
+.only #rooms { flex: none; padding: 0 14px 10px; }
 #app.only #side, .only #dock:empty { display: none; }
 .only #space:has(> #dock:empty) { justify-content: center; }
 .only #asks { position: absolute; z-index: 5; inset: auto 14px 14px; max-width: 560px; margin: 0 auto; }
+.only #dock { display: flex; flex-direction: column; gap: 8px; padding: 0; overflow: hidden auto; }
+.only .agent { flex: 0 0 auto; max-width: none; border-radius: 14px; }
+.only .agent header { min-height: 46px; padding: 7px 7px 7px 13px; }
+.only .agent header > div { display: block; white-space: normal; cursor: pointer; }
+.only .agent b { display: block; line-height: 1.35; overflow-wrap: anywhere; }
+.only .agent small { display: block; }
+.only .agent ol { display: block; flex: none; overflow: visible; mask-image: none; padding: 0 2px 8px; }
+.only .many .works ol { max-height: 212px; overflow: hidden auto; }  /* everybody at work stays in sight */
+.only .agent.shut { opacity: .72; }
+.only .agent.shut ol, .only .agent ol:empty { display: none; }
+.only .where { list-style: none; padding: 8px 12px 2px; font-size: 12px; font-weight: 600; color: var(--faint); overflow-wrap: anywhere; }
+.only .where:first-child { padding-top: 0; }
+.only .step { align-items: flex-start; margin: 0; animation: none; }
+.only .step .i { margin-top: 2px; }
+.only .step span { white-space: normal; overflow-wrap: anywhere; }
+.only .step em { font-style: normal; color: var(--faint); }
+.only .step time { line-height: 20px; }
+.only .works .where:first-child + .step, .only .works .step:first-child { color: var(--ink); font-weight: 600; }
+.only.wide #dock { display: none; }
 @media (max-width: 899px) {
   .only #stage { flex: 1; background: var(--stage); }
-  .only #tools { order: 0; height: 48px; }
+  .only #tools { order: 0; }
   .only #drive span { display: none; }
   .only #space { flex: 1; padding: 0 0 12px; gap: 10px; }
 }
-@media (max-width: 899px) and (max-aspect-ratio: 5/4) {
-  .only:not(.wide) #dock:not(:empty) { flex: 1; padding: 0 12px; }
-  .only .agent { border-radius: 14px; }
-  .only .agent ol { display: block; }
-  .only .agent header { min-height: 42px; }
+@media (min-width: 760px) and (min-aspect-ratio: 5/4) {
+  .only:not(.wide) #space { flex-direction: row; align-items: center; justify-content: center; padding: 0 14px 14px; gap: 12px; }
+  .only #dock { flex: none; width: clamp(240px, 27vw, 340px); align-self: stretch; }
 }
-@media (max-width: 899px) and (min-aspect-ratio: 5/4) and (min-height: 501px) { .only:not(.wide) #dock:not(:empty) { display: grid; padding: 0 12px; } }
+@media (max-width: 759px) and (min-aspect-ratio: 5/4) {
+  .only #dock { display: none; }
+  .only #space { justify-content: center; }
+}
+@media (max-width: 619px) {
+  .only:not(.wide) #tools { flex-wrap: wrap; justify-content: flex-end; row-gap: 2px; }
+  .only #doing { flex-basis: 100%; }
+}
+@media (max-width: 899px) and (max-aspect-ratio: 5/4) { .only:not(.wide) #dock:not(:empty) { flex: 1; padding: 0 12px; } }

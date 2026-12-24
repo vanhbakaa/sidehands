@@ -6,8 +6,8 @@ const VI = ASKED.includes("vi") || navigator.language.startsWith("vi") ? {
   // chrome of the page
   "Pause everyone": "Tạm dừng tất cả", "Resume everyone": "Cho tất cả chạy tiếp", "Remote access": "Dùng từ xa", Settings: "Cài đặt", Models: "Model", "Shared windows": "Cửa sổ chia sẻ", Close: "Đóng",
   "Take control": "Tự điều khiển", "Stop controlling": "Thôi điều khiển", Keyboard: "Bàn phím", "Follow the work": "Tự phóng tới chỗ đang làm", "Full screen": "Toàn màn hình", "Leave full screen": "Thoát toàn màn hình",
-  "Close this room": "Đóng màn này", "Close every app in this room?": "Đóng mọi ứng dụng trong màn này?", Cancel: "Thôi", "Close them": "Đóng hết", Copy: "Chép", Copied: "Đã chép",
-  Background: "Màn nền", "Your windows": "Cửa sổ của bạn", "Nothing is open here yet": "Ở đây chưa mở gì", "Not running. Open it again with: sidehands watch": "Sidehands chưa chạy. Mở lại bằng lệnh: sidehands watch",
+  "Close the apps here": "Đóng các ứng dụng ở đây", "Close every app that is open here?": "Đóng mọi ứng dụng đang mở ở đây?", Cancel: "Thôi", "Close them": "Đóng hết", Copy: "Chép", Copied: "Đã chép",
+  Background: "Màn nền", "Your windows": "Cửa sổ của bạn", "Nothing is open here yet": "Ở đây chưa mở gì", Everything: "Tất cả", "Left open": "Còn mở", "Left open: {what}": "Còn mở: {what}", "{who} has no window open right now": "“{who}” đang không mở cửa sổ nào", "Not running. Open it again with: sidehands watch": "Sidehands chưa chạy. Mở lại bằng lệnh: sidehands watch",
   "Connection lost, trying again…": "Mất kết nối, đang thử lại…", "Turn on Take control to click in the picture": "Bật Tự điều khiển để bấm vào hình",
   // welcome
   "What should get done?": "Bạn muốn làm việc gì?", "Agents work in the background. Your mouse, keyboard and windows stay yours.": "AI làm việc ở nền. Chuột, bàn phím và cửa sổ vẫn là của bạn.",
@@ -20,7 +20,11 @@ const VI = ASKED.includes("vi") || navigator.language.startsWith("vi") ? {
   You: "Bạn", "to {who}": "gửi {who}", "to everyone": "gửi tất cả", "Allow": "Cho phép", "Don't allow": "Không", Yes: "Đồng ý", No: "Không", "{who} asks to use “{what}”": "{who} xin dùng “{what}”", "{who} asks you": "{who} hỏi bạn",
   // what agents do
   Working: "Đang làm", Thinking: "Đang nghĩ", Paused: "Đang tạm dừng", "Waiting for you": "Đang chờ bạn", Done: "Đã xong", Stopped: "Đã dừng", Failed: "Bị lỗi", Idle: "Đang rảnh", Connected: "Đã kết nối", Pause: "Tạm dừng", Resume: "Chạy tiếp", Stop: "Dừng",
-  "Opened {what}": "Mở {what}", Clicked: "Bấm chuột", "Clicked {what}": "Bấm {what}", "Typed text": "Gõ chữ", "Filled in a field": "Điền một ô", "Filled in {what}": "Điền {what}", "Pressed {what}": "Nhấn {what}", Scrolled: "Cuộn", Dragged: "Kéo", Waited: "Chờ", "Did not work: {what}": "Không được: {what}",
+  "Opened {what}": "Mở {what}", Clicked: "Bấm chuột", "Clicked {what}": "Bấm {what}", "Typed text": "Gõ chữ", "Filled in a field": "Điền một ô", "Filled in {what}": "Điền {what}", "Pressed {what}": "Nhấn {what}", Scrolled: "Cuộn", Dragged: "Kéo", Waited: "Chờ", "Closed the page": "Đóng trang", "Did not work: {what}": "Không được: {what}",
+  // only watching
+  "Clicked in the page": "Bấm vào trang", "Waiting for the page": "Đang chờ trang hiện ra", "Could not click": "Chưa bấm được", "Could not type": "Chưa gõ được", "Could not scroll": "Chưa cuộn được", "Could not drag": "Chưa kéo được", "What it waited for did not come": "Chờ mà chưa thấy hiện ra",
+  "in {what}": "ở {what}", "{n} agents are working": "{n} việc đang làm cùng lúc", "Last step at {time}": "Làm lần cuối lúc {time}",
+  "Nobody is working on the screen right now": "Lúc này không có việc nào đang thao tác trên màn hình", "Last to work: {who}, at {time}": "Làm gần nhất: {who}, lúc {time}", "When an agent opens or clicks something, you see it here": "Khi có việc mở trang hay bấm gì thì sẽ hiện ngay ở đây",
   "You paused everyone": "Bạn tạm dừng tất cả", "You let everyone go on": "Bạn cho tất cả chạy tiếp", "You closed {what}": "Bạn đóng {what}", "You shared “{what}”": "Bạn chia sẻ “{what}”", "You stopped sharing “{what}”": "Bạn thôi chia sẻ “{what}”",
   "{who} asked to use “{what}”: {why}": "{who} xin dùng “{what}”: {why}", "{who} asked: {why}": "{who} hỏi: {why}", "You let {who} use “{what}”": "Bạn cho {who} dùng “{what}”", "You did not let {who} use “{what}”": "Bạn không cho {who} dùng “{what}”", "You said yes to {who}": "Bạn đồng ý với {who}", "You said no to {who}": "Bạn từ chối {who}",
   "Remote access is on": "Đã bật dùng từ xa", "Remote access is off": "Đã tắt dùng từ xa", "{what} connected": "{what} đã kết nối",

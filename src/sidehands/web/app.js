@@ -4,6 +4,8 @@ const NEW = "+new", app = $("#app"), story = $("#story"), feed = $("#feed"), tex
 let ws, st = { rooms: [], agents: [], asks: [] }, away = location.protocol === "https:", brains = null, to = NEW, draft = "", spoken = false, started = false;
 const send = (o) => { if (ws?.readyState === 1) ws.send(JSON.stringify(o)); };
 const who = (name) => st.agents.find((a) => a.name === name), colour = (name) => who(name)?.color, roomName = (r) => (r === "main" ? tr("Background") : r === "your windows" ? tr("Your windows") : r);
+/** "Shop · Orders" and "Shop · Mail" begin the same; the rest is enough to tell them apart. */
+const nick = (name) => { const at = name.indexOf(" · ") + 3; return at > 3 && st.agents.every((a) => a.name.startsWith(name.slice(0, at))) ? name.slice(at) : name; };
 /** Rebuilds something only when what it shows is different from last time. */
 const shown = new Map(), changed = (what, now) => { const key = JSON.stringify(now); if (shown.get(what) === key) return false; shown.set(what, key); return true; };
 const label = (e, name, ic) => { if (ic) e.replaceChildren(icon(ic)); e.title = e.ariaLabel = name; };
@@ -46,7 +48,9 @@ function connect() {
   ws.onclose = async (e) => {
     if (e.code === 4001 || away && (await fetch("/", { redirect: "manual" }).catch(() => ({}))).type === "opaqueredirect") return location.replace("/pair");
     app.classList.remove("loading");
-    lost ??= toast(tr(away ? "Connection lost, trying again…" : "Not running. Open it again with: sidehands watch"), true);
+    // Sidehands started again and this page has the key of before. Loading it again tells the app around it to get the new one.
+    if (only && (await fetch("/").catch(() => ({}))).status === 403) return location.reload();
+    lost ??= toast(tr(away || only ? "Connection lost, trying again…" : "Not running. Open it again with: sidehands watch"), true);
     setTimeout(connect, 1500);
   };
 }
@@ -68,20 +72,32 @@ function hear(d) {
   st = d; away = d.away;
   if (to !== NEW && to && !who(to)) to = NEW;
   fresh();
-  if (changed("rooms", [d.rooms, d.room, d.empty])) {
-    $("#rooms").replaceChildren(...d.rooms.map((r) => h("button", { role: "tab", ariaSelected: String(r === d.room), onclick: () => send({ do: "room", room: r }) }, roomName(r))));
+  choices(d);
+  const own = d.watch ? who(d.watch)?.open : d.room, alone = d.watch ? d.agents.filter((a) => a.open === own).length === 1 : d.picked || d.rooms.length === 1;
+  if (changed("rooms", [d.rooms, d.room, d.empty, d.watch, alone])) {
     const none = !d.rooms.includes(d.room), bare = none || d.empty;
-    if (bare) $("#blank").textContent = tr("Nothing is open here yet");
+    if (bare) $("#blank").textContent = d.watch ? tr("{who} has no window open right now", { who: nick(d.watch) }) : tr("Nothing is open here yet");
     if (bare || d.cut === cut) $("#blank").classList.toggle("gone", !bare);  // of another room it shows the picture when that comes
-    $("#drive").hidden = none; $("#shut").hidden = none || d.room === "your windows";
-    if (none && driving) hands(false);
+    $("#drive").hidden = none || !!d.watch && bare; $("#shut").hidden = only || bare || d.room === "your windows" || !alone;
+    if ($("#drive").hidden && driving) hands(false);
   }
   if (changed("paused", d.paused)) { label($("#pause"), tr(d.paused ? "Resume everyone" : "Pause everyone"), d.paused ? "play" : "pause"); $("#pause").classList.toggle("on", d.paused); }
   $("#phone").hidden = away || only; $("#phone").classList.toggle("live", !!d.remote?.devices.some((x) => x.here));
   if (changed("asks", d.asks)) cards();
-  if (changed("agents", [d.asks.map((q) => q.who), d.paused, d.agents.map((a) => [a.name, a.state, a.busy, a.paused, a.idle, a.model, a.room])])) { agents(); composer(); }
+  if (changed("agents", [d.watch, d.asks.map((q) => q.who), d.paused, d.agents.map((a) => [a.name, a.state, a.busy, a.paused, a.idle, a.model, a.room])])) { agents(); composer(); }
   if (tab === "remote" && changed("remote", d.remote)) page();
   point(d.agents, d.room, d.cut);
+}
+/** What there is to look at: everything being worked on, or one agent. With only one thing there is nothing to choose. */
+function choices(d) {
+  const agents = d.agents.filter((a) => a.open || a.name === d.watch), left = only ? [] : d.left || [];
+  const all = d.watch === undefined || agents.length + left.length < 2 && !d.watch && !d.picked ? [] : [
+    { text: tr("Everything"), on: !d.watch && !d.picked, go: { do: "watch" } },
+    ...agents.map((a) => ({ text: nick(a.name), title: a.name, color: a.color, live: lively(mood(a)), on: a.name === d.watch, go: { do: "watch", name: a.name } })),
+    ...left.map((r) => ({ text: r === "your windows" ? tr("Shared windows") : r === "main" ? tr("Left open") : tr("Left open: {what}", { what: r }), on: d.picked && r === d.room, go: { do: "room", room: r } }))];
+  if (!changed("choices", all)) return;
+  $("#rooms").replaceChildren(...all.map((x) => h("button", { role: "tab", ariaSelected: String(x.on), title: x.title || "", class: x.live ? "works" : "", color: x.color, onclick: () => send(x.go) }, x.color && h("i", { class: "dot" }), h("span", {}, x.text))));
+  $("#rooms").hidden = !all.length;
 }
 let isFresh = true;
 const fresh = () => {
@@ -92,6 +108,7 @@ const fresh = () => {
 };
 
 function agents() {
+  if (only) return board();
   const old = new Map([...dock.children].map((e) => [e.name, e]));
   st.agents.forEach((a, i) => {
     let e = old.get(a.name);
@@ -149,7 +166,7 @@ function words(e) {
   if (e.kind === "open") return tr("Opened {what}", { what: short(e.what) });
   if (e.kind === "fail") return tr("Did not work: {what}", { what: e.text });
   const what = e.step === "key" ? e.keys : e.name;
-  return tr(what ? { click: "Clicked {what}", set: "Filled in {what}", key: "Pressed {what}" }[e.step] || "" : "", { what }) || tr({ click: "Clicked", type: "Typed text", set: "Filled in a field", key: "Pressed {what}", scroll: "Scrolled", drag: "Dragged", wait: "Waited" }[e.step] || e.step || "");
+  return tr(what ? { click: "Clicked {what}", set: "Filled in {what}", key: "Pressed {what}" }[e.step] || "" : "", { what }) || tr({ click: "Clicked", type: "Typed text", set: "Filled in a field", key: "Pressed {what}", scroll: "Scrolled", drag: "Dragged", wait: "Waited", close: "Closed the page" }[e.step] || e.step || "");
 }
 const row = (e) => h("li", { class: e.kind === "fail" ? "step bad" : "step", title: e.title || "" }, icon(e.kind === "open" ? "window" : e.kind === "fail" ? "alert" : LOOK[e.step] || "pointer", 15), h("span", {}, words(e)), h("time", {}, clock(e.t)));
 const NOTES = {
@@ -173,6 +190,7 @@ function tell(log) {
     } else if (e.kind === "do" || e.kind === "open" || e.kind === "fail") work(e);
     else if (NOTES[e.kind]) { const [s, ic] = NOTES[e.kind](e); story.append(h("p", { class: "note", color: colour(e.who) }, ic ? icon(ic, 15) : h("i", { class: "dot" }), h("span", {}, s))); }
   }
+  if (only) board();
   fresh();
   if (at || log.some((e) => e.kind === "say" && e.who === "person")) bottom();
 }
@@ -180,7 +198,8 @@ function tell(log) {
 function work(e) {
   const tale = tales.get(e.who) || tales.set(e.who, []).get(e.who), card = [...dock.children].find((c) => c.name === e.who);
   tale.push(e);
-  if (tale.length > 14) tale.shift();
+  if (tale.length > (only ? 80 : 14)) tale.shift();
+  if (only) return;
   if (card) { const ol = $("ol", card); ol.prepend(row(e)); while (ol.children.length > 14) ol.lastChild.remove(); }
   let g = groups.get(e.who);
   if (!g) {
@@ -192,6 +211,77 @@ function work(e) {
   g.list.append(row(e));
   if (g.list.children.length > 200) g.list.firstChild.remove();
 }
+
+// ----- only watching: what is going on in one line, and the steps of each agent under the window they were made in -----
+const FAILED = { click: "Could not click", set: "Could not type", type: "Could not type", key: "Could not type", scroll: "Could not scroll", drag: "Could not drag", wait: "What it waited for did not come" };
+const plainly = (e, last) => (e.kind === "fail" && FAILED[e.step] ? tr(FAILED[e.step]) : e.step === "wait" && last ? tr("Waiting for the page") : e.step === "click" && !e.name ? tr("Clicked in the page") : words(e));
+/** The steps, newest first, in groups by window. The same step again only counts up, and waiting shows only while it lasts. */
+function chapters(tale, live) {
+  const out = [];
+  let where = "";
+  for (let i = tale.length - 1; i >= 0; i--) {
+    const e = tale[i], last = i === tale.length - 1 && live;
+    if (e.kind === "do" && e.step === "wait" && !last) continue;
+    let part = out.at(-1);
+    if (e.kind === "open" && !e.title) { if (!part) out.push(part = { where: "", steps: [], opens: true }); }  // it leads to the window of the steps after it
+    else {
+      where = (e.title || "").replace(/^\(\d+\+?\) /, "") || where;
+      if (!part || part.where !== where) if (part && !part.where && !part.opens) part.where = where; else out.push(part = { where, steps: [] });
+    }
+    const text = plainly(e, last), same = part.steps.at(-1);
+    if (same?.text === text) { same.n++; continue; }
+    part.steps.push({ text, n: 1, t: e.t, bad: e.kind === "fail", more: e.kind === "fail" ? e.text : "", ic: e.kind === "open" ? "window" : e.kind === "fail" ? "alert" : LOOK[e.step] || "pointer" });
+  }
+  return out;
+}
+const opened = new Set();  // cards of agents at rest that the person opened
+function board() {
+  const now = Date.now() / 1000, all = st.agents.filter((a) => !st.watch || a.name === st.watch).map((a) => {
+    const tale = tales.get(a.name) || [], last = tale.at(-1)?.t || 0, m = mood(a);
+    // Between two steps an agent thinks for a while, and that is work too.
+    const live = lively(m) || m === "Waiting for you" || m === "Paused" || now - last < 60 && m !== "Done" && m !== "Stopped" && m !== "Failed";
+    return { a, last, live, state: live && !lively(m) && m !== "Waiting for you" && m !== "Paused" ? "Working" : m, parts: chapters(tale, live) };
+  }).filter((x) => x.live || x.parts.length || st.watch);
+  const live = all.filter((x) => x.live), rest = all.filter((x) => !x.live).sort((x, y) => y.last - x.last), newest = [...live].sort((x, y) => y.last - x.last)[0];
+  const step = (x) => { const p = x.parts[0], s = p?.steps[0]; return s ? [s.text, p.where && tr("in {what}", { what: p.where })].filter(Boolean).join(" ") : ""; };
+  const [head, more] = live.length > 1 ? [tr("{n} agents are working", { n: live.length }), step(newest) && `${nick(newest.a.name)}: ${step(newest)}`]
+    : newest || st.watch && rest[0] ? [`${nick((newest || rest[0]).a.name)} · ${tr((newest || rest[0]).state)}`, step(newest || rest[0])]
+      : [tr("Nobody is working on the screen right now"), rest[0] ? tr("Last to work: {who}, at {time}", { who: nick(rest[0].a.name), time: clock(rest[0].last) }) : tr("When an agent opens or clicks something, you see it here")];
+  if (changed("doing", [head, more, newest?.a.color])) {
+    const e = $("#doing");
+    e.hidden = false; e.title = [head, more].filter(Boolean).join("\n"); e.classList.toggle("works", !!newest); e.style.setProperty("--c", newest?.a.color || "var(--faint)");
+    e.replaceChildren(h("i", { class: "dot" }), h("div", {}, h("b", {}, head), more && h("span", {}, more)));
+  }
+  dock.classList.toggle("many", live.length > 1);
+  const old = new Map([...dock.children].map((e) => [e.name, e]));
+  [...live, ...rest].forEach((x, i) => {
+    const { a } = x, open = x.live || opened.has(a.name) || !live.length && !i;
+    let e = old.get(a.name);
+    old.delete(a.name);
+    if (!e) {
+      shown.delete(`card ${a.name}`);
+      e = h("article", { class: "agent", color: a.color }, h("header", {}, h("i", { class: "dot" }), h("div", {}, h("b", {}, a.name), h("small")), h("button", { class: "icon" }), h("button", { class: "icon" })), h("ol"));
+      e.name = a.name;
+      [e.hold, e.stop] = e.querySelectorAll("button");
+      label(e.stop, tr("Stop {who}", { who: a.name }), "stop");
+      e.hold.onclick = () => send({ do: "pause_agent", name: a.name, on: !who(a.name).paused });
+      e.stop.onclick = () => send({ do: "stop_agent", name: a.name });
+      $("header > div", e).onclick = () => { if (!opened.delete(a.name)) opened.add(a.name); board(); };
+    }
+    if (dock.children[i] !== e) dock.insertBefore(e, dock.children[i] || null);
+    if (!changed(`card ${a.name}`, [nick(a.name), x.live, x.state, open, a.paused, a.state, x.parts])) return;
+    e.classList.toggle("works", x.live && x.state !== "Paused"); e.classList.toggle("shut", !open);
+    $("b", e).textContent = nick(a.name); e.title = a.name;
+    $("small", e).textContent = x.live ? tr(x.state) : tr("Last step at {time}", { time: clock(x.last) });
+    label(e.hold, tr(a.paused ? "Resume" : "Pause"), a.paused ? "play" : "pause");
+    e.hold.hidden = !x.live && !a.paused; e.stop.hidden = a.state !== "working";
+    $("ol", e).replaceChildren(...x.parts.flatMap((p) => [p.where && h("li", { class: "where", title: p.where }, p.where),
+      ...p.steps.map((s) => h("li", { class: s.bad ? "step bad" : "step", title: s.more }, icon(s.ic, 15), h("span", {}, s.text, s.n > 1 && h("em", {}, ` ×${s.n}`)), h("time", {}, clock(s.t))))]).filter(Boolean));
+  });
+  for (const e of old.values()) e.remove();
+  fit();
+}
+
 let stuck = true;
 feed.addEventListener("scroll", () => { stuck = near(); }, { passive: true });
 new ResizeObserver(() => { if (stuck) feed.scrollTop = feed.scrollHeight; }).observe(feed);
@@ -361,7 +451,7 @@ function wide(on) {
 }
 $("#top .logo").append(logo(24));
 $("#hello").append(h("h1", {}, tr("What should get done?")), h("p", {}, tr("Agents work in the background. Your mouse, keyboard and windows stay yours.")));
-label($("#phone"), tr("Remote access"), "phone"); label($("#gear"), tr(only ? "Shared windows" : "Settings"), only ? "window" : "gear"); label($("#settled"), tr("Close"), "x"); label($("#typing"), tr("Keyboard"), "keyboard"); label($("#follow"), tr("Follow the work"), "follow"); label($("#shut"), tr("Close this room"), "x");
+label($("#phone"), tr("Remote access"), "phone"); label($("#gear"), tr(only ? "Shared windows" : "Settings"), only ? "window" : "gear"); label($("#settled"), tr("Close"), "x"); label($("#typing"), tr("Keyboard"), "keyboard"); label($("#follow"), tr("Follow the work"), "follow"); label($("#shut"), tr("Close the apps here"), "x");
 $("#settings h2").textContent = tr("Settings");
 $("#follow").classList.toggle("on", follows);
 $("#phone").onclick = () => turn("remote");
@@ -373,10 +463,10 @@ $("#typing").onclick = () => (document.activeElement === keys ? keys.blur() : ke
 $("#typing").addEventListener("pointerdown", (e) => e.preventDefault());
 $("#follow").onclick = () => { follows = !follows; cam.free = false; $("#follow").classList.toggle("on", follows); aim(); };
 $("#full").onclick = () => wide(!app.classList.contains("wide"));
-$("#shut").onclick = () => sure(tr("Close every app in this room?"), tr("Close them"), () => send({ do: "close_room" }));
+$("#shut").onclick = () => sure(tr("Close every app that is open here?"), tr("Close them"), () => send({ do: "close_room" }));
 document.addEventListener("fullscreenchange", () => { if (!document.fullscreenElement && app.classList.contains("wide")) wide(false); });
 const height = () => { app.style.setProperty("--h", `${visualViewport.height}px`); if (visualViewport.scale === 1) scrollTo(0, 0); fit(); };
 if (window.visualViewport) { visualViewport.addEventListener("resize", height); height(); }
 app.classList.toggle("only", only);
-if (only) { $("#full").after($("#pause"), $("#gear")); $("#stage").append($("#asks")); }
+if (only) { $("#tools").prepend($("#doing")); $("#tools").after($("#rooms")); $("#full").after($("#pause"), $("#gear")); $("#stage").append($("#asks")); setInterval(() => { if (!document.hidden && ws.readyState === 1) board(); }, 5000); }
 hands(false); wide(false); composer(); ideas(); connect();

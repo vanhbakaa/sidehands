@@ -47,7 +47,7 @@ async def socket(req, hub, away=None):
     await ws.prepare(req)
     page, here = Page(hub, ws, away), away["sockets"] if away else set()
     here.add(ws)
-    jobs = [asyncio.create_task(j) for j in (page.show(), page.do_inputs())]
+    jobs = [asyncio.create_task(j) for j in (page.show(), page.look_round(), page.do_inputs())]
     try:
         async for m in ws:
             if m.type == WSMsgType.TEXT:
@@ -78,6 +78,7 @@ class Page:
     def __init__(self, hub, ws, away):
         self.hub, self.ws, self.away = hub, ws, away  # away: the device it runs on, when that is not this computer
         self.room, self.picked, self.width, self.on, self.shape = "main", False, 1280, True, (1280, 720)
+        self.who, self.open = "", {}  # who: the one agent the person looks at; open: the windows in each room
         self.film, self.listing = [], None
         self.films = self.cuts = self.sent = self.got = 0
         self.more, self.wins, self.roots, self.inputs = asyncio.Event(), None, {}, asyncio.Queue(200)
@@ -90,18 +91,24 @@ class Page:
             hub = self.hub
             hub.seen = time.time()
             await self.arrange()
-            if not self.picked and not any(p.room == self.room for p in self.panes):  # follows the work until the person picks a room
+            if self.who:
+                self.room = next((p.room for p in self.panes), self.room)
+            elif not self.picked and not any(p.room == self.room for p in self.panes):  # follows the work until the person picks something
                 busy = [a for a in hub.agents.values() if a["in"] in hub.rooms]
                 self.room = max(busy, key=lambda a: a["seen"])["in"] if busy else self.room
             room = hub.rooms.get(self.room)
-            want = (tuple(self.panes) or room, self.width) if room and not room.dead and self.on else None
+            want = (tuple(self.panes) or room, self.width) if room and not room.dead and self.on and (self.panes or not self.who) else None
             if want != playing:
                 for f in self.film:
                     f.cancel()
                 if not (want and playing and want[0] == playing[0]):
                     self.cuts, self.wins = self.cuts + 1, None
                 self.film, playing = [asyncio.create_task(f) for f in (self.films_of(room) if want else ())], want
-            state = json.dumps(self.placed(hub.snapshot(self.room, self.wins)) | {"cut": self.cuts & 0xffff, "away": bool(self.away), "remote": None if self.away else hub.remote.public()})
+            now = self.offered(self.placed(hub.snapshot(self.room, self.wins)))
+            if self.who not in (a["name"] for a in now["agents"]):
+                self.who = ""  # it left
+            state = json.dumps(now | {"cut": self.cuts & 0xffff, "watch": self.who, "picked": self.picked, "empty": now["empty"] or bool(self.who and not self.panes),
+                                      "away": bool(self.away), "remote": None if self.away else hub.remote.public()})
             if state != told:
                 await self.ws.send_str(state)
                 told = state
@@ -110,13 +117,34 @@ class Page:
                 logged = hub.log[-1]["i"]
             await asyncio.sleep(0.05)
 
+    async def look_round(self):
+        """Keeps up with which windows are open. Only the process of a room can tell that about its windows."""
+        while not self.ws.closed:
+            rooms = {n: r for n, r in self.hub.rooms.items() if not r.dead} if self.on else {}
+            found = await asyncio.gather(*(r.call("windows", timeout=5) for r in rooms.values()), return_exceptions=True)
+            for name, there in zip(rooms, found):
+                if not isinstance(there, BaseException):
+                    self.open[name] = {x["hwnd"] for x in there}
+            await asyncio.sleep(1)
+
+    def offered(self, d):
+        """What the person can choose from: agents with a window (open: its room), and rooms where windows stayed open without an agent."""
+        for x in d["agents"]:
+            room, win, _ = self.hub.agents[x["name"]]["works"] or ("", 0, 0)
+            x["open"] = room if room in d["rooms"] and win in self.open.get(room, ()) else ""
+        taken = {x["open"] for x in d["agents"]} | {r for x in d["agents"] if x["busy"] for r in (x["in"], x["room"])}
+        d["left"] = [r for r in d["rooms"] if r not in taken and any(r != DESKTOP or w.root_owner(h) in self.hub.shared for h in self.open.get(r, ()))]
+        return d
+
     async def arrange(self):
         """When agents work in different windows, each window gets a place of its own in the picture. They all stand there in the same
-        scale, as big as fits. Only the picture is made smaller; the windows themselves stay as they are."""
+        scale, as big as fits. Only the picture is made smaller; the windows themselves stay as they are. Of one agent that the person
+        looks at there is only its window, also when it rests."""
         hub, now = self.hub, time.time()
-        at = [a["works"] for a in hub.agents.values() if a["works"] and (a["busy"] or now - a["works"][2] < AT_WORK)] if self.on else []
+        one, few = hub.agents.get(self.who), 0 if self.who else 1
+        at = [a["works"] for a in ([one] if one else hub.agents.values()) if a["works"] and (one or a["busy"] or now - a["works"][2] < AT_WORK)] if self.on else []
         at = [*dict.fromkeys((r, h) for r, h, _ in at if r in hub.rooms and not hub.rooms[r].dead and (not self.picked or r == self.room))][:SIDE_BY_SIDE]
-        plan = (at, self.shape) if len(at) > 1 else None
+        plan = (at, self.shape) if len(at) > few else None
         if plan == self.laid and not self.stale:
             return
         self.laid, self.stale, self.panes = plan, False, self.panes if plan else {}
@@ -124,16 +152,16 @@ class Page:
             return
         found = await asyncio.gather(*(hub.rooms[r].call("extent", timeout=3, win=h, only=hub.seeable(r)) for r, h in at), return_exceptions=True)
         areas = {}
-        for one, area in zip(at, found):
+        for spot, area in zip(at, found):
             if isinstance(area, SideError):  # closed, or not shared any more
                 for a in hub.agents.values():
-                    if a["works"] and a["works"][:2] == one:
+                    if a["works"] and a["works"][:2] == spot:
                         a["works"] = None
             elif isinstance(area, BaseException):
                 raise area
             else:
-                areas[one] = area
-        self.panes = side_by_side(areas, self.shape) if len(areas) > 1 else {}
+                areas[spot] = area
+        self.panes = side_by_side(areas, self.shape) if len(areas) > few else {}
 
     def whole(self):
         """The size of the picture with all panes."""
@@ -224,12 +252,16 @@ class Page:
 
     async def on_room(self, room):
         if room in self.hub.rooms:
-            self.room, self.picked = room, True
+            self.room, self.picked, self.who = room, True, ""
+
+    async def on_watch(self, name=""):
+        """One agent's window only, or with no name whatever is being worked on."""
+        self.who, self.picked = name if name in self.hub.agents else "", False
 
     async def on_close_room(self):
         if self.room in self.hub.rooms:
             self.hub.rooms.pop(self.room).close()
-            self.picked = False
+            self.picked, self.who = False, ""
             self.hub.note("person", "closed", room=self.room)
 
     async def on_pause(self, on):

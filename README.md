@@ -146,6 +146,7 @@ sidehands watch
 In the viewer you can:
 
 - give a task to a new agent, or write to one that is already working
+- look at everything that is being worked on side by side, or pick one agent above the picture
 - follow each agent's steps, and pause one agent or all of them
 - press **Take control** to click and type in the picture yourself
 - answer permission requests

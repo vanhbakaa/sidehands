@@ -129,7 +129,7 @@ def test_agents_in_different_windows_stand_side_by_side():
                     if m.type == aiohttp.WSMsgType.BINARY:
                         seq, n, x, y, _, _, tw, th, *now = struct.unpack_from("<IH8H", m.data)
                         await ws.send_json({"do": "got", "seq": seq})
-                        if n != cut:
+                        if n != cut or film.size != (tw, th):
                             cut, film, screen = n, Image.new("RGB", (tw, th)), tuple(now)
                         film.paste(Image.open(io.BytesIO(m.data[22:])), (x, y))
                     elif m.type == aiohttp.WSMsgType.TEXT and "agents" in (d := json.loads(m.data)):
@@ -175,6 +175,61 @@ def test_agents_in_different_windows_stand_side_by_side():
             for n in ("Cid", "Bob"):
                 await asyncio.to_thread(ok, n, "close", target=fs[n])
             assert await until({"Eve"}) == one and screen == whole, "nothing was moved"
+    run(go)
+
+
+def test_the_person_picks_one_agent_and_goes_back_to_all():
+    """Amy and Ben work on top of each other in one room; what is left open when they are gone can still be closed."""
+    fs = {n: form(n, x, "pick")[0] for n, x in (("Amy", 300), ("Ben", 340))}
+
+    async def go(c):
+        async with here(c) as ws:
+            async def until(good, seconds=12):
+                end, d = time.time() + seconds, None
+                while time.time() < end:
+                    try:
+                        m = await ws.receive(end - time.time())
+                    except asyncio.TimeoutError:
+                        break
+                    if m.type == aiohttp.WSMsgType.BINARY:
+                        seq, n, *_, W, H = struct.unpack_from("<IH8H", m.data)
+                        size[n] = W, H
+                        await ws.send_json({"do": "got", "seq": seq})
+                    elif m.type == aiohttp.WSMsgType.TEXT and "agents" in (new := json.loads(m.data)):
+                        d = new
+                    if d and good(d, size.get(d["cut"])):
+                        return d
+                raise AssertionError(f"last: {d and {k: d[k] for k in ('watch', 'picked', 'left', 'room', 'rooms', 'empty')}} {size}")
+
+            def there(d):
+                return {a["name"] for a in d["agents"] if a["name"] in fs and a["at_room"] == d["room"] and a["trail"]}
+            size = {}
+            for n, f in fs.items():
+                t = await asyncio.to_thread(ok, n, "look", target=f, image=False)
+                await asyncio.to_thread(ok, n, "act", target=f, image=False, steps=[{"do": "click", "ref": ref(t["text"], "Agree")}])
+            await ws.send_json({"do": "view", "width": 1000, "shape": [1600, 900]})
+            d = await until(lambda d, s: s and there(d) == {"Amy", "Ben"})
+            assert not d["watch"] and {a["name"]: a["open"] for a in d["agents"] if a["name"] in fs} == {"Amy": "pick", "Ben": "pick"}
+
+            await ws.send_json({"do": "watch", "name": "Amy"})
+            await until(lambda d, s: d["watch"] == "Amy" and there(d) == {"Amy"} and s and s[0] < 600)  # only that window, though Ben's covers it
+            await ws.send_json({"do": "watch"})
+            await until(lambda d, s: not d["watch"] and there(d) == {"Amy", "Ben"} and s and s[0] > 900)
+
+            await ws.send_json({"do": "watch", "name": "Ben"})
+            await until(lambda d, s: d["watch"] == "Ben" and there(d) == {"Ben"} and s and s[0] < 600)
+            await asyncio.to_thread(ok, "Ben", "close", target=fs["Ben"])
+            d = await until(lambda d, s: d["watch"] == "Ben" and d["empty"])
+            assert not next(a for a in d["agents"] if a["name"] == "Ben")["open"]
+
+            await ws.send_json({"do": "watch", "name": "nobody"})
+            await until(lambda d, s: not d["watch"] and not d["empty"])
+            await asyncio.to_thread(form, "Amy", 300, "next")
+            await until(lambda d, s: d["left"] == ["pick"])  # Amy moved on, and nobody works in the window that stayed open there
+            await ws.send_json({"do": "room", "room": "pick"})
+            await until(lambda d, s: d["picked"] and d["room"] == "pick" and not d["empty"])
+            await ws.send_json({"do": "close_room"})
+            await until(lambda d, s: "pick" not in d["rooms"] and "pick" not in d["left"] and not d["picked"])
     run(go)
 
 

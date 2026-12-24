@@ -120,13 +120,14 @@ function order() {
 }
 /** The picture is as big as the room it has allows, always in the shape of the screen it shows. */
 function fit() {
-  const space = $("#space"), s = getComputedStyle(space), wide = $("#app").classList.contains("wide"), full = space.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight);
+  const space = $("#space"), s = getComputedStyle(space), wide = $("#app").classList.contains("wide"), dock = $("#dock"), beside = only && s.flexDirection === "row", none = getComputedStyle(dock).display === "none";
+  const full = space.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight) - (beside && !none ? dock.offsetWidth + parseFloat(s.columnGap) : 0);
   let w = full, h, high;
   if (phone.matches && !wide) {
-    high = Math.max($("#app").clientHeight * (keysUp() ? .34 : .46), only ? $("#app").clientHeight - 210 : 0);
+    high = Math.max($("#app").clientHeight * (keysUp() ? .34 : .46), only ? (dock.children.length ? $("#app").clientHeight * .52 : $("#app").clientHeight - 210) : 0);
     h = Math.min(w * (follows && lead?.box ? .8 : H / W), high);
   } else {
-    high = Math.max(80, space.clientHeight - parseFloat(s.paddingTop) - parseFloat(s.paddingBottom) - (wide || getComputedStyle($("#dock")).display === "none" ? 0 : 118));
+    high = Math.max(80, space.clientHeight - parseFloat(s.paddingTop) - parseFloat(s.paddingBottom) - (wide || beside || none ? 0 : 118));
     h = Math.min(w * H / W, high); w = h * W / H;
   }
   view.style.width = `${Math.floor(w)}px`; view.style.height = `${Math.floor(h)}px`;
@@ -156,7 +157,7 @@ function point(agents, room, n) {
     if (!here) { p?.el.remove(); pointers.delete(a.name); continue; }
     if (!p) {
       const arrow = svg("M2 2l16 7-6.8 2.3L8.6 18z", 20, 20);
-      p = { el: h("div", { class: "cursor", color: a.color }, h("div", {}, arrow, h("span", {}, a.name))), color: a.color, x: new Spring(13, .05), y: new Spring(13, .05), way: [], n: 0, hit: 0, seen: 0, key: "" };
+      p = { el: h("div", { class: "cursor", color: a.color }, h("div", {}, arrow, h("span", {}, nick(a.name)))), color: a.color, x: new Spring(13, .05), y: new Spring(13, .05), way: [], n: 0, hit: 0, seen: 0, key: "" };
       const from = a.trail.find((t) => t[0] > seen) || last;
       p.x.jump(from[1]); p.y.jump(from[2]);
       p.n = seen;
